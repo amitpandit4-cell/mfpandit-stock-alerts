@@ -18,7 +18,7 @@ concurrency:
 jobs:
   stock-scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
 
     environment:
       name: github-pages
