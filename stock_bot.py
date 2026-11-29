@@ -130,8 +130,66 @@ def main():
 
     message += "\nResearch watchlist only."
 
+    
+    # MF PANDIT Dashboard Report Integration
+    import json
+    from pathlib import Path
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    report = {
+        "system": "MF PANDIT PRO",
+        "strategy": "Technical Momentum",
+        "last_scan": datetime.now(
+            ZoneInfo("Asia/Kolkata")
+        ).isoformat(timespec="seconds"),
+        "total_stocks": len(STOCKS),
+        "successful_scans": len(STOCKS) - len(failed),
+        "qualified_stocks": len(results),
+        "selected_stocks": len(results[:5]),
+        "status": (
+            "data_unavailable" if len(failed) == len(STOCKS)
+            else "partial" if failed
+            else "completed"
+        ),
+        "data_errors": failed,
+        "stocks": [
+            {"Rank": i, **stock}
+            for i, stock in enumerate(results[:5], 1)
+        ]
+    }
+
+    report_path = Path("docs/report.json")
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+
+    with report_path.open("w", encoding="utf-8") as f:
+        json.dump(
+            report,
+            f,
+            indent=4,
+            ensure_ascii=False,
+            default=str
+        )
+
+    print("Dashboard report generated successfully")
+
     print(message)
     send_telegram(message)
+
+if __name__ == "__main__":
+    main()
+
+
+
+
+
+if __name__ == "__main__":
+    main()
+
+
+if __name__ == "__main__":
+    main()
+
 
 if __name__ == "__main__":
     main()
