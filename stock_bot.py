@@ -16,6 +16,7 @@ from dotenv import load_dotenv
 from stock_universe import get_stock_universe
 from ranking_engine import rank_stocks
 from delivery_engine import get_delivery_history
+from risk_engine import analyze_risk
 load_dotenv()
 
 BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
@@ -23,7 +24,7 @@ CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
 
 STOCKS = get_stock_universe("NIFTY500")
 
-print(f"MF PANDIT PRO V5: {len(STOCKS)} stocks loaded")
+print(f"MF PANDIT PRO V6: {len(STOCKS)} stocks loaded")
 
 
 def scan_stock(symbol):
@@ -194,7 +195,58 @@ def main():
             )
             review.append(stock)
 
-    ranked = validated
+        risk_validated = []
+
+    for stock in validated:
+
+        risk = analyze_risk(
+            stock["Stock"],
+            stock["Date"]
+        )
+
+        stock.update(risk)
+
+        if (
+            risk.get("RiskStatus") == "complete"
+            and risk.get("RiskScore") is not None
+            and risk.get("RiskDate") == stock.get("Date")
+            and risk.get("RiskPercent", 100) <= 7
+            and risk.get("SuggestedQuantity", 0) > 0
+        ):
+
+            stock["CombinedScore"] = round(
+                stock["TechnicalScore"]
+                + stock["FundamentalScore"]
+                + stock["VolumeScore"]
+                + stock["DeliveryScore"]
+                + stock["RiskScore"],
+                2
+            )
+
+            stock["ImplementedMaxScore"] = 100
+            stock["MaxScore"] = 100
+            stock["AvailableMarks"] += 10
+
+            risk_validated.append(stock)
+
+        else:
+
+            stock["ReviewReason"] = (
+                "Risk data incomplete or high risk"
+            )
+
+            review.append(stock)
+
+    ranked = sorted(
+        risk_validated,
+        key=lambda x: (
+            x["CombinedScore"],
+            x["RiskScore"],
+            x["DeliveryScore"],
+            x["VolumeScore"]
+        ),
+        reverse=True
+    )
 
     for i, stock in enumerate(ranked, 1):
         stock["Rank"] = i
@@ -226,11 +278,27 @@ def main():
             f"{i}. {stock['Stock']}\n"
             f"Date: {stock['Date']}\n"
             f"CMP: Rs. {stock['Price']}\n"
-            f"Score: {stock['CombinedScore']}/90\n"
+            f"Score: {stock['CombinedScore']}/100\n"
             f"Technical: {stock['TechnicalScore']}/40\n"
             f"Fundamental: {stock['FundamentalScore']}/35\n"
             f"Volume Score: {stock['VolumeScore']}/10\n"
             f"Delivery Score: {stock['DeliveryScore']}/5\n"
+            
+            f"Risk Score: {stock['RiskScore']}/10\n"
+            f"\nTRADE SETUP\n"
+            f"Entry: Rs. {stock['EntryPrice']}\n"
+            f"Stop Loss: Rs. {stock['StopLoss']}\n"
+            f"Target 1: Rs. {stock['Target1']} (1:2)\n"
+            f"Target 2: Rs. {stock['Target2']} (1:3)\n"
+            f"Risk: {stock['RiskPercent']}%\n"
+            f"Target 1 Upside: {stock['Target1Upside']}%\n"
+            f"Target 2 Upside: {stock['Target2Upside']}%\n"
+            f"Quantity: {stock['SuggestedQuantity']}\n"
+            f"Investment: Rs. {stock['InvestmentAmount']}\n"
+            f"Estimated Loss: Rs. {stock['EstimatedLoss']}\n"
+            f"1 Year Return: {stock['OneYearReturn']}%\n"
+            f"Setup: {stock['TradeSetup']}\n\n"
+
             f"Delivery %: {stock['DeliveryPercent']}%\n"
             f"Delivery 5D Ratio: {stock['DeliveryRatio5D']}x\n"
             f"Delivery 20D Ratio: {stock['DeliveryRatio20D']}x\n"
@@ -257,16 +325,16 @@ def main():
     message += f"Technical Data Errors: {len(failed)}\n"
     message += f"Fundamental Errors: {len(fundamental_errors)}\n"
 
-    message += "\nRisk Reward Score: Pending.\n"
+    message += "\nRisk Reward Engine: V6 Enabled.\n"
     message += "Research watchlist only."
 
     # Dashboard Report
 
     report = {
 
-        "system": "MF PANDIT PRO V5",
+        "system": "MF PANDIT PRO V6",
 
-        "strategy": "Technical + Fundamental + Volume + Delivery",
+        "strategy": "Technical + Fundamental + Volume + Delivery + Risk Reward",
 
         "last_scan": datetime.now(
             ZoneInfo("Asia/Kolkata")
@@ -278,15 +346,18 @@ def main():
 
         "technical_qualified": len(results),
 
-        "fundamental_qualified": len(ranked),
-
+        
+        "fundamental_qualified": sum(
+            1 for stock in ranked + review
+            if stock.get("FundamentalQualified") is True
+        ),
         "qualified_stocks": len(ranked),
 
         "selected_stocks": len(top_stocks),
 
         "review_count": len(review),
 
-        "implemented_max_score": 90,
+        "implemented_max_score": 100,
 
         "max_score": 100,
 
@@ -294,10 +365,18 @@ def main():
             "data_unavailable"
             if len(failed) == len(STOCKS)
             else "partial"
-            if failed or fundamental_errors or any(
-                stock.get("FundamentalStatus") == "partial"
-                for stock in review
-            )
+            
+         if failed or fundamental_errors or any(
+    stock.get("FundamentalStatus") == "partial"
+    or stock.get("DeliveryStatus") in (
+        "unavailable", "partial", "error"
+    )
+    or stock.get("RiskStatus") in (
+        "unavailable", "partial", "error"
+    )
+    for stock in review
+)
+
             else "completed"
         ),
 
