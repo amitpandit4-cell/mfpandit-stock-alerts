@@ -1,24 +1,33 @@
+
 import os
+import json
+import math
 import pandas as pd
 import yfinance as yf
 import requests
+
+from pathlib import Path
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from ta.momentum import RSIIndicator
 from ta.trend import MACD
 from dotenv import load_dotenv
+
+from stock_universe import get_stock_universe
+from ranking_engine import rank_stocks
 
 load_dotenv()
 
 BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
 
-from stock_universe import get_stock_universe
-
 STOCKS = get_stock_universe("NIFTY500")
 
-print(f"MF PANDIT PRO: {len(STOCKS)} stocks loaded")
+print(f"MF PANDIT PRO V4: {len(STOCKS)} stocks loaded")
 
 
 def scan_stock(symbol):
+
     stock = yf.Ticker(symbol)
     df = stock.history(period="1y", auto_adjust=False)
 
@@ -29,20 +38,28 @@ def scan_stock(symbol):
     volume = df["Volume"]
 
     price = float(close.iloc[-1])
+
     dma50 = close.rolling(50).mean()
     dma200 = close.rolling(200).mean()
 
     rsi = float(RSIIndicator(close).rsi().iloc[-1])
+
     macd = MACD(close)
 
     avg_volume = volume.shift(1).rolling(20).mean().iloc[-1]
 
-    if avg_volume <= 0:
-        return None
+    if not math.isfinite(avg_volume) or avg_volume <= 0:
+        raise ValueError("Invalid volume data")
 
     volume_ratio = float(volume.iloc[-1] / avg_volume)
-    week_return = float((price / close.iloc[-6] - 1) * 100)
-    month_return = float((price / close.iloc[-21] - 1) * 100)
+
+    week_return = float(
+        (price / close.iloc[-6] - 1) * 100
+    )
+
+    month_return = float(
+        (price / close.iloc[-21] - 1) * 100
+    )
 
     conditions = [
         price > 50,
@@ -67,100 +84,192 @@ def scan_stock(symbol):
         "RSI": round(rsi, 2),
         "Volume": round(volume_ratio, 2),
         "Week": round(week_return, 2),
-        "Month": round(month_return, 2)
+        "Month": round(month_return, 2),
+        "DMA50": round(float(dma50.iloc[-1]), 2),
+        "DMA200": round(float(dma200.iloc[-1]), 2),
+        "TradedVolume": int(volume.iloc[-1])
     }
 
+
 def send_telegram(message):
+
     if not BOT_TOKEN or not CHAT_ID:
-        print("Telegram not configured yet.")
-        return
+        raise RuntimeError("Telegram not configured")
 
     try:
         response = requests.post(
             f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
-            json={"chat_id": CHAT_ID, "text": message},
+            json={
+                "chat_id": CHAT_ID,
+                "text": message
+            },
             timeout=30
         )
+
         print("Telegram status:", response.status_code)
+
+        if response.status_code != 200:
+            raise RuntimeError("Telegram delivery failed")
+
+        if not response.json().get("ok"):
+            raise RuntimeError("Telegram rejected message")
+
     except requests.RequestException:
-        print("Telegram connection failed.")
+        raise RuntimeError("Telegram connection failed") from None
+
 
 def main():
+
     results = []
     failed = []
 
-    print("MF PANDIT STOCK SCAN STARTED")
+    print("MF PANDIT PRO V4 STOCK SCAN STARTED")
+
+    if not STOCKS:
+        raise RuntimeError("Stock universe is empty")
 
     for symbol in STOCKS:
+
         try:
+
             print("Scanning:", symbol)
+
             result = scan_stock(symbol)
+
             if result:
                 results.append(result)
-        except Exception:
+
+        except Exception as error:
+
             failed.append(symbol)
-            print("Data error:", symbol)
 
-    results.sort(
-        key=lambda x: (x["Volume"], x["Month"]),
-        reverse=True
-    )
+            print(
+                "Data error:",
+                symbol,
+                type(error).__name__
+            )
 
-    message = "MF PANDIT STOCK ALERT\n"
-    message += "Technical Momentum Watchlist\n\n"
+    print("Technical Qualified:", len(results))
 
-    for i, stock in enumerate(results[:5], 1):
+    # Combined Ranking Engine
+
+    ranked, review = rank_stocks(results)
+
+    top_stocks = ranked[:5]
+
+    fundamental_errors = [
+        stock["Stock"]
+        for stock in review
+        if stock.get("FundamentalStatus") == "error"
+    ]
+
+    print("Fundamental Qualified:", len(ranked))
+    print("Review Stocks:", len(review))
+
+    message = "MF PANDIT PRO V4\n"
+    message += "COMBINED STOCK RANKING\n"
+    message += "NIFTY 500 Swing Trading Watchlist\n\n"
+
+    message += f"Total Stocks: {len(STOCKS)}\n"
+    message += f"Technical Qualified: {len(results)}\n"
+    message += f"Combined Qualified: {len(ranked)}\n"
+    message += f"Review Stocks: {len(review)}\n\n"
+
+    for i, stock in enumerate(top_stocks, 1):
+
         message += (
             f"{i}. {stock['Stock']}\n"
             f"Date: {stock['Date']}\n"
-            f"Price: Rs. {stock['Price']}\n"
+            f"CMP: Rs. {stock['Price']}\n"
+            f"Score: {stock['CombinedScore']}/85\n"
+            f"Technical: {stock['TechnicalScore']}/40\n"
+            f"Fundamental: {stock['FundamentalScore']}/35\n"
+            f"Volume Score: {stock['VolumeScore']}/10\n"
             f"RSI: {stock['RSI']}\n"
             f"Volume: {stock['Volume']}x\n"
+            f"PE: {stock['PE']}\n"
+            f"ROCE: {stock['ROCE']}%\n"
+            f"ROE: {stock['ROE']}%\n"
+            f"Debt/Equity: {stock['DebtEquity']}\n"
+            f"PEG: {stock['PEG']}\n"
+            f"Sales Growth: {stock['SalesGrowth']}%\n"
+            f"Profit Growth: {stock['ProfitGrowth']}%\n"
             f"1 Week: {stock['Week']}%\n"
             f"1 Month: {stock['Month']}%\n\n"
         )
 
-    if not results:
-        message += "No qualifying stocks found in available data.\n"
+    if not top_stocks:
 
-    if failed:
-        message += "\nData errors: " + ", ".join(failed)
+        message += (
+            "No fully qualifying stocks found "
+            "in available data.\n\n"
+        )
 
-    message += "\nResearch watchlist only."
+    message += f"Technical Data Errors: {len(failed)}\n"
+    message += f"Fundamental Errors: {len(fundamental_errors)}\n"
 
-    
-    # MF PANDIT Dashboard Report Integration
-    import json
-    from pathlib import Path
-    from datetime import datetime
-    from zoneinfo import ZoneInfo
+    message += "\nDelivery and Risk Scores: Pending.\n"
+    message += "Research watchlist only."
+
+    # Dashboard Report
 
     report = {
-        "system": "MF PANDIT PRO",
-        "strategy": "Technical Momentum",
+
+        "system": "MF PANDIT PRO V4",
+
+        "strategy": "Technical + Fundamental + Volume",
+
         "last_scan": datetime.now(
             ZoneInfo("Asia/Kolkata")
         ).isoformat(timespec="seconds"),
+
         "total_stocks": len(STOCKS),
+
         "successful_scans": len(STOCKS) - len(failed),
-        "qualified_stocks": len(results),
-        "selected_stocks": len(results[:5]),
+
+        "technical_qualified": len(results),
+
+        "fundamental_qualified": len(ranked),
+
+        "qualified_stocks": len(ranked),
+
+        "selected_stocks": len(top_stocks),
+
+        "review_count": len(review),
+
+        "implemented_max_score": 85,
+
+        "max_score": 100,
+
         "status": (
-            "data_unavailable" if len(failed) == len(STOCKS)
-            else "partial" if failed
+            "data_unavailable"
+            if len(failed) == len(STOCKS)
+            else "partial"
+            if failed or fundamental_errors or any(
+                stock.get("FundamentalStatus") == "partial"
+                for stock in review
+            )
             else "completed"
         ),
+
         "data_errors": failed,
-        "stocks": [
-            {"Rank": i, **stock}
-            for i, stock in enumerate(results[:5], 1)
-        ]
+
+        "fundamental_errors": fundamental_errors,
+
+        "stocks": top_stocks,
+
+        "review_stocks": review
     }
 
     report_path = Path("docs/report.json")
-    report_path.parent.mkdir(parents=True, exist_ok=True)
+
+    report_path.parent.mkdir(
+        parents=True,
+        exist_ok=True
+    )
 
     with report_path.open("w", encoding="utf-8") as f:
+
         json.dump(
             report,
             f,
@@ -172,23 +281,9 @@ def main():
     print("Dashboard report generated successfully")
 
     print(message)
+
     send_telegram(message)
+
 
 if __name__ == "__main__":
     main()
-
-
-
-
-
-
-
-
-
-
-    
-
-
-
-   
-
