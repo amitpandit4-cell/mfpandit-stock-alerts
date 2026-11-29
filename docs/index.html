@@ -1,0 +1,266 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MF PANDIT PRO | Stock Terminal</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:#090909;
+ color:#eeeeee;
+ font-family:Arial,sans-serif;
+}
+header{
+ padding:28px;
+ background:linear-gradient(120deg,#111,#292213);
+ border-bottom:2px solid #d4af37;
+ display:flex;
+ align-items:center;
+ gap:20px;
+}
+.logo{
+ border:2px solid #d4af37;
+ border-radius:18px;
+ padding:15px;
+ color:#d4af37;
+ text-align:center;
+ font-size:30px;
+ font-weight:bold;
+}
+.logo small{
+ display:block;
+ font-size:12px;
+ letter-spacing:3px;
+}
+h1{color:#d4af37;margin:0}
+h2{color:#d4af37}
+p{color:#aaa;line-height:1.6}
+main{max-width:1400px;margin:auto;padding:24px}
+.grid{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
+ gap:18px;
+}
+.card{
+ background:linear-gradient(145deg,#191919,#111);
+ border:1px solid #524522;
+ border-radius:14px;
+ padding:22px;
+}
+.card:hover{border-color:#d4af37}
+.card h3{color:#e6c66e;margin-top:8px}
+.status{color:#e6c66e;font-size:13px}
+.green{color:#4ade80}
+.red{color:#f87171}
+.symbol{font-size:30px}
+.btn{
+ display:inline-block;
+ padding:14px 20px;
+ margin:6px 6px 6px 0;
+ border-radius:8px;
+ background:#d4af37;
+ color:#111;
+ text-decoration:none;
+ font-weight:bold;
+}
+.secondary{
+ background:#191919;
+ color:#d4af37;
+ border:1px solid #d4af37;
+}
+footer{
+ text-align:center;
+ padding:25px;
+ border-top:1px solid #524522;
+ color:#888;
+ font-size:13px;
+}
+#clock{color:#d4af37;margin-top:15px}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">MF<small>PANDIT</small></div>
+ <div>
+  <h1>MF PANDIT PRO</h1>
+  <p>ADVANCED STOCK SELECTION TERMINAL</p>
+  <div id="clock"></div>
+ </div>
+</header>
+
+<main>
+
+<h2>System Overview</h2>
+<div class="grid">
+ <div class="card">
+  <h3>Telegram Bot</h3>
+  <h2 class="green">Configured</h2>
+  <p>MF Pandit Stock Alerts</p>
+ </div>
+ <div class="card">
+  <h3>Daily Stock Scanner</h3>
+  <h2>04:30 PM</h2>
+  <p>Monday to Friday - IST</p>
+ </div>
+ <div class="card">
+  <h3>Intraday Timeframe</h3>
+  <h2>5 MIN</h2>
+  <p>VWAP + MVAP Strategy Planned</p>
+ </div>
+ <div class="card">
+  <h3>Cloud Hosting</h3>
+  <h2>GitHub</h2>
+  <p>GitHub Pages and Actions</p>
+ </div>
+</div>
+
+<h2>Stock Selection Strategies</h2>
+<div class="grid">
+
+ <div class="card">
+  <div class="symbol">📈</div>
+  <h3>Swing Trading</h3>
+  <p>Short-term delivery stock selection.</p>
+  <span class="status">Scanner configured</span>
+ </div>
+
+ <div class="card">
+  <div class="symbol">⚡</div>
+  <h3>Intraday Scanner</h3>
+  <p>5-day, 5-minute candle analysis.</p>
+  <span class="status">Integration pending</span>
+ </div>
+
+ <div class="card">
+  <div class="symbol">🟢</div>
+  <h3>Bullish Breakout</h3>
+  <p>Previous day high breakout.</p>
+  <span class="status">Integration pending</span>
+ </div>
+
+ <div class="card">
+  <div class="symbol">🔴</div>
+  <h3>Bearish Breakdown</h3>
+  <p>Previous day low breakdown.</p>
+  <span class="status">Integration pending</span>
+ </div>
+
+ <div class="card">
+  <div class="symbol">📊</div>
+  <h3>VWAP + MVAP</h3>
+  <p>Volume weighted price confirmation.</p>
+  <span class="status">Integration pending</span>
+ </div>
+
+ <div class="card">
+  <div class="symbol">🚀</div>
+  <h3>Minervini Stage 2</h3>
+  <p>Strong trend and breakout stocks.</p>
+  <span class="status">Planned</span>
+ </div>
+
+ <div class="card">
+  <div class="symbol">💰</div>
+  <h3>Delivery Accumulation</h3>
+  <p>NSE delivery and volume analysis.</p>
+  <span class="status">Planned</span>
+ </div>
+
+ <div class="card">
+  <div class="symbol">🏆</div>
+  <h3>Fundamental Momentum</h3>
+  <p>ROCE, ROE, PE, PEG and earnings growth.</p>
+  <span class="status">Planned</span>
+ </div>
+
+ <div class="card">
+  <div class="symbol">🎯</div>
+  <h3>VCP Breakout</h3>
+  <p>Volatility contraction pattern.</p>
+  <span class="status">Planned</span>
+ </div>
+
+ <div class="card">
+  <div class="symbol">📉</div>
+  <h3>Performance & Backtesting</h3>
+  <p>Historical signals and strategy accuracy.</p>
+  <span class="status">Planned</span>
+ </div>
+
+</div>
+
+<h2>Latest Stock Selection Report</h2>
+<div class="card">
+ <p id="report">Checking report availability...</p>
+ <a class="btn secondary" href="report.json" download>
+ Download Report
+ </a>
+</div>
+
+<h2>System Controls</h2>
+<div class="card">
+ <a class="btn"
+ href="https://github.com/amitpandit4-cell/mfpandit-stock-alerts/actions"
+ target="_blank" rel="noopener">
+ Run Stock Scanner
+ </a>
+
+ <a class="btn secondary"
+ href="https://t.me/MFPanditStockAlertBot"
+ target="_blank" rel="noopener">
+ Telegram Alerts
+ </a>
+
+ <a class="btn secondary"
+ href="https://github.com/amitpandit4-cell/mfpandit-stock-alerts"
+ target="_blank" rel="noopener">
+ Manage System
+ </a>
+
+ <button class="btn secondary"
+ onclick="location.reload()">
+ Refresh Dashboard
+ </button>
+</div>
+
+</main>
+
+<footer>
+ MF PANDIT PRO | Smart Stock Selection System
+ <br><br>
+ Research and educational purposes only.
+ No guaranteed returns. No automatic trades.
+</footer>
+
+<script>
+function updateClock(){
+ document.getElementById("clock").textContent =
+ new Date().toLocaleString("en-IN",{
+ timeZone:"Asia/Kolkata"
+ })+" IST";
+}
+updateClock();
+setInterval(updateClock,1000);
+
+fetch("report.json",{cache:"no-store"})
+.then(response=>{
+ if(!response.ok) throw new Error("No report");
+ return response.json();
+})
+.then(data=>{
+ const report=document.getElementById("report");
+ report.style.whiteSpace="pre-wrap";
+ report.textContent=JSON.stringify(data,null,2);
+})
+.catch(()=>{
+ document.getElementById("report").textContent=
+ "Live stock report integration pending.";
+});
+</script>
+
+</body>
+</html>
