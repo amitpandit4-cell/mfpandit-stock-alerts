@@ -1,9 +1,11 @@
 
 import math
+
 from fundamental_engine import analyze_fundamentals
+from delivery_engine import analyze_delivery
 
 
-def combined_ranking(stock):
+def combined_ranking(stock, delivery_history=None):
 
     result = dict(stock)
 
@@ -11,11 +13,9 @@ def combined_ranking(stock):
         stock["Stock"]
     )
 
-    technical_score = 0
-
     # Technical Momentum: 40 marks
-    # Existing scanner confirms all technical rules
-    technical_score += 20
+
+    technical_score = 20
 
     rsi = stock["RSI"]
     week = stock["Week"]
@@ -38,30 +38,57 @@ def combined_ranking(stock):
         technical_score += 3
 
     # Fundamental Strength: 35 marks
+
     fundamental_score = fundamental.get("score")
 
-    # Traded Volume Strength: 10 marks
+    # Volume Strength: 10 marks
+
     volume_score = min(
         10, round(volume / 3 * 10, 2)
     )
 
-    # Delivery Strength: 5 marks
-    # Pending verified NSE delivery data
-    delivery_score = None
+    # NSE Delivery Strength: 5 marks
+
+    delivery = analyze_delivery(
+        stock["Stock"],
+        stock["Date"],
+        delivery_history or []
+    ) if stock.get("Date") else {
+        "DeliveryStatus": "unavailable",
+        "DeliveryScore": None,
+        "DeliveryMaxScore": 5
+    }
+
+    delivery_score = delivery.get("DeliveryScore")
 
     # Risk Reward: 10 marks
-    # Pending validated entry and stop loss
+    # Pending V6 integration
+
     risk_score = None
 
     total_score = None
 
     if fundamental_score is not None:
+
         total_score = round(
             technical_score
             + fundamental_score
-            + volume_score,
+            + volume_score
+            + (
+                delivery_score
+                if delivery_score is not None
+                else 0
+            ),
             2
         )
+
+    available_marks = (
+        50
+        + fundamental.get("available_marks", 0)
+        + (5 if delivery_score is not None else 0)
+    )
+
+    result.update(delivery)
 
     result.update({
 
@@ -73,37 +100,61 @@ def combined_ranking(stock):
 
         "CombinedScore": total_score,
         "MaxScore": 100,
-        "ImplementedMaxScore": 85,
+        "ImplementedMaxScore": 90,
+        "AvailableMarks": available_marks,
 
-        "AvailableMarks": (
-            50 + fundamental.get("available_marks", 0)
+        "FundamentalStatus": fundamental.get(
+            "status"
         ),
 
-        "FundamentalStatus": fundamental.get("status"),
         "FundamentalQualified": fundamental.get(
             "qualified", False
         ),
 
-        "MarketCap": fundamental.get("market_cap_cr"),
+        "DeliveryQualified": (
+            delivery.get("DeliveryStatus")
+            == "complete"
+            and delivery_score is not None
+        ),
+
+        "MarketCap": fundamental.get(
+            "market_cap_cr"
+        ),
+
         "PE": fundamental.get("pe"),
         "ROCE": fundamental.get("roce"),
         "ROE": fundamental.get("roe"),
-        "DebtEquity": fundamental.get("debt_equity"),
+
+        "DebtEquity": fundamental.get(
+            "debt_equity"
+        ),
+
         "PEG": fundamental.get("peg"),
 
-        "SalesGrowth": fundamental.get("sales_growth"),
-        "ProfitGrowth": fundamental.get("profit_growth"),
+        "SalesGrowth": fundamental.get(
+            "sales_growth"
+        ),
+
+        "ProfitGrowth": fundamental.get(
+            "profit_growth"
+        ),
 
         "Sector": fundamental.get("sector"),
-        "MissingData": fundamental.get("missing", []),
-        "FailedRules": fundamental.get("failed", [])
+
+        "MissingData": fundamental.get(
+            "missing", []
+        ),
+
+        "FailedRules": fundamental.get(
+            "failed", []
+        )
 
     })
 
     return result
 
 
-def rank_stocks(stocks):
+def rank_stocks(stocks, delivery_history=None):
 
     ranked = []
     review = []
@@ -112,33 +163,47 @@ def rank_stocks(stocks):
 
         try:
 
-            result = combined_ranking(stock)
+            result = combined_ranking(
+                stock,
+                delivery_history
+            )
 
             if (
                 result["FundamentalQualified"]
+                and result["DeliveryQualified"]
                 and result["CombinedScore"] is not None
             ):
+
                 ranked.append(result)
+
             else:
+
                 review.append(result)
 
         except Exception as error:
 
             review.append({
+
                 **stock,
                 "FundamentalStatus": "error",
                 "Error": type(error).__name__
+
             })
 
     ranked.sort(
+
         key=lambda x: (
             x["CombinedScore"],
+            x["DeliveryScore"],
             x["VolumeScore"]
         ),
+
         reverse=True
+
     )
 
     for rank, stock in enumerate(ranked, 1):
+
         stock["Rank"] = rank
 
     return ranked, review
