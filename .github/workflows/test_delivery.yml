@@ -1,0 +1,28 @@
+
+name: MF PANDIT Delivery Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-delivery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v5
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install Libraries
+        run: pip install pandas requests
+
+      - name: Test NSE Delivery Engine
+        run: python delivery_engine.py
