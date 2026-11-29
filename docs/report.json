@@ -1,12 +1,73 @@
 {
     "system": "MF PANDIT PRO",
     "strategy": "Technical Momentum",
-    "last_scan": "2026-11-29T13:12:54+05:30",
-    "total_stocks": 14,
-    "successful_scans": 14,
-    "qualified_stocks": 0,
-    "selected_stocks": 0,
-    "status": "completed",
-    "data_errors": [],
-    "stocks": []
+    "last_scan": "2026-11-29T13:45:08+05:30",
+    "total_stocks": 501,
+    "successful_scans": 492,
+    "qualified_stocks": 10,
+    "selected_stocks": 5,
+    "status": "partial",
+    "data_errors": [
+        "BAGMANE.NS",
+        "CLEANMAX.NS",
+        "CMPDI.NS",
+        "FRACTAL.NS",
+        "HEGRAPHITE.NS",
+        "VAML.NS",
+        "VEDPOWER.NS",
+        "VISL.NS",
+        "VOGL.NS"
+    ],
+    "stocks": [
+        {
+            "Rank": 1,
+            "Stock": "HAL.NS",
+            "Date": "2026-11-27",
+            "Price": 5074.0,
+            "RSI": 61.93,
+            "Volume": 3.0,
+            "Week": 6.6,
+            "Month": 4.62
+        },
+        {
+            "Rank": 2,
+            "Stock": "ACMESOLAR.NS",
+            "Date": "2026-11-27",
+            "Price": 426.35,
+            "RSI": 57.34,
+            "Volume": 2.91,
+            "Week": 4.2,
+            "Month": 3.7
+        },
+        {
+            "Rank": 3,
+            "Stock": "CHOICEIN.NS",
+            "Date": "2026-11-27",
+            "Price": 770.45,
+            "RSI": 64.72,
+            "Volume": 2.61,
+            "Week": 6.96,
+            "Month": 5.2
+        },
+        {
+            "Rank": 4,
+            "Stock": "LODHA.NS",
+            "Date": "2026-11-27",
+            "Price": 1251.8,
+            "RSI": 65.33,
+            "Volume": 2.31,
+            "Week": 4.08,
+            "Month": 24.3
+        },
+        {
+            "Rank": 5,
+            "Stock": "BANKINDIA.NS",
+            "Date": "2026-11-27",
+            "Price": 162.5,
+            "RSI": 69.42,
+            "Volume": 2.24,
+            "Week": 0.37,
+            "Month": 22.27
+        }
+    ]
 }
