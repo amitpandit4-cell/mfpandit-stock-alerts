@@ -1,0 +1,27 @@
+name: MF PANDIT Nifty 500 Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-universe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Libraries
+        run: pip install pandas requests
+
+      - name: Test Nifty 500 Universe
+        run: python stock_universe.py
