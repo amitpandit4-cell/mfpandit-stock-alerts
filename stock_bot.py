@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 
 from stock_universe import get_stock_universe
 from ranking_engine import rank_stocks
-
+from delivery_engine import get_delivery_history
 load_dotenv()
 
 BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
@@ -23,7 +23,7 @@ CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
 
 STOCKS = get_stock_universe("NIFTY500")
 
-print(f"MF PANDIT PRO V4: {len(STOCKS)} stocks loaded")
+print(f"MF PANDIT PRO V5: {len(STOCKS)} stocks loaded")
 
 
 def scan_stock(symbol):
@@ -151,11 +151,56 @@ def main():
 
     print("Technical Qualified:", len(results))
 
-    # Combined Ranking Engine
+    
+    # NSE Delivery History
 
-    ranked, review = rank_stocks(results)
+    today = datetime.now(
+        ZoneInfo("Asia/Kolkata")
+    ).date()
+
+    delivery_history = get_delivery_history(today)
+
+    print("NSE Reports Loaded:", len(delivery_history))
+
+    latest_delivery_date = (
+        delivery_history[0][0].isoformat()
+        if delivery_history else None
+    )
+
+    print("Latest Delivery Date:", latest_delivery_date)
+
+    # Combined Ranking Engine V5
+
+    ranked, review = rank_stocks(
+        results,
+        delivery_history
+    )
+
+    validated = []
+
+    for stock in ranked:
+
+        if (
+            stock.get("DeliveryStatus") == "complete"
+            and stock.get("DeliveryScore") is not None
+            and stock.get("DeliveryDate") == stock.get("Date")
+            and stock.get("Date") == latest_delivery_date
+        ):
+            validated.append(stock)
+
+        else:
+            stock["ReviewReason"] = (
+                "Delivery data incomplete or date mismatch"
+            )
+            review.append(stock)
+
+    ranked = validated
+
+    for i, stock in enumerate(ranked, 1):
+        stock["Rank"] = i
 
     top_stocks = ranked[:5]
+
 
     fundamental_errors = [
         stock["Stock"]
@@ -166,7 +211,7 @@ def main():
     print("Fundamental Qualified:", len(ranked))
     print("Review Stocks:", len(review))
 
-    message = "MF PANDIT PRO V4\n"
+    message = "MF PANDIT PRO V5\n"
     message += "COMBINED STOCK RANKING\n"
     message += "NIFTY 500 Swing Trading Watchlist\n\n"
 
@@ -181,10 +226,14 @@ def main():
             f"{i}. {stock['Stock']}\n"
             f"Date: {stock['Date']}\n"
             f"CMP: Rs. {stock['Price']}\n"
-            f"Score: {stock['CombinedScore']}/85\n"
+            f"Score: {stock['CombinedScore']}/90\n"
             f"Technical: {stock['TechnicalScore']}/40\n"
             f"Fundamental: {stock['FundamentalScore']}/35\n"
             f"Volume Score: {stock['VolumeScore']}/10\n"
+            f"Delivery Score: {stock['DeliveryScore']}/5\n"
+            f"Delivery %: {stock['DeliveryPercent']}%\n"
+            f"Delivery 5D Ratio: {stock['DeliveryRatio5D']}x\n"
+            f"Delivery 20D Ratio: {stock['DeliveryRatio20D']}x\n"
             f"RSI: {stock['RSI']}\n"
             f"Volume: {stock['Volume']}x\n"
             f"PE: {stock['PE']}\n"
@@ -208,16 +257,16 @@ def main():
     message += f"Technical Data Errors: {len(failed)}\n"
     message += f"Fundamental Errors: {len(fundamental_errors)}\n"
 
-    message += "\nDelivery and Risk Scores: Pending.\n"
+    message += "\nRisk Reward Score: Pending.\n"
     message += "Research watchlist only."
 
     # Dashboard Report
 
     report = {
 
-        "system": "MF PANDIT PRO V4",
+        "system": "MF PANDIT PRO V5",
 
-        "strategy": "Technical + Fundamental + Volume",
+        "strategy": "Technical + Fundamental + Volume + Delivery",
 
         "last_scan": datetime.now(
             ZoneInfo("Asia/Kolkata")
@@ -237,7 +286,7 @@ def main():
 
         "review_count": len(review),
 
-        "implemented_max_score": 85,
+        "implemented_max_score": 90,
 
         "max_score": 100,
 
