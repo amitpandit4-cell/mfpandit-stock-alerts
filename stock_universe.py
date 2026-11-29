@@ -56,13 +56,21 @@ def get_stock_universe(index="NIFTY500"):
         if symbol
     })
 
+    
     expected = int(index.replace("NIFTY", ""))
 
-    if len(stocks) != expected:
+    if not expected <= len(stocks) <= expected + 5:
         raise ValueError(
-            f"Expected {expected} stocks, "
+            f"Expected around {expected} stocks, "
             f"received {len(stocks)}"
         )
+
+    if len(stocks) != expected:
+        print(
+            f"WARNING: Expected {expected} stocks, "
+            f"received {len(stocks)}. Verify constituents."
+        )
+
 
     print(f"{index}: {len(stocks)} stocks loaded")
 
