@@ -3,6 +3,7 @@ import math
 
 from fundamental_engine import analyze_fundamentals
 from delivery_engine import analyze_delivery
+from risk_engine import analyze_risk
 
 
 def combined_ranking(stock, delivery_history=None):
@@ -61,10 +62,39 @@ def combined_ranking(stock, delivery_history=None):
 
     delivery_score = delivery.get("DeliveryScore")
 
-    # Risk Reward: 10 marks
-    # Pending V6 integration
+    # Risk Reward Strength: 10 marks
 
-    risk_score = None
+    risk = {
+        "RiskStatus": "unavailable",
+        "RiskScore": None,
+        "RiskMaxScore": 10
+    }
+
+    if (
+        fundamental.get("qualified", False)
+        and delivery.get("DeliveryStatus") == "complete"
+        and stock.get("Date")
+    ):
+
+        risk = analyze_risk(
+            stock["Stock"],
+            trade_date=stock["Date"],
+            capital=200000,
+            risk_per_trade=0.5
+        )
+
+    risk_score = risk.get("RiskScore")
+
+    risk_qualified = (
+        risk.get("RiskStatus") == "complete"
+        and risk.get("RiskDate") == stock.get("Date")
+        and risk_score is not None
+        and risk.get("RiskPercent", 100) <= 7
+        and risk.get("SuggestedQuantity", 0) > 0
+        and risk.get("TradeSetup") == "BREAKOUT WATCHLIST"
+    )
+
+    # Combined Score: 100 marks
 
     total_score = None
 
@@ -78,6 +108,11 @@ def combined_ranking(stock, delivery_history=None):
                 delivery_score
                 if delivery_score is not None
                 else 0
+            )
+            + (
+                risk_score
+                if risk_score is not None
+                else 0
             ),
             2
         )
@@ -86,9 +121,11 @@ def combined_ranking(stock, delivery_history=None):
         50
         + fundamental.get("available_marks", 0)
         + (5 if delivery_score is not None else 0)
+        + (10 if risk_score is not None else 0)
     )
 
     result.update(delivery)
+    result.update(risk)
 
     result.update({
 
@@ -100,7 +137,7 @@ def combined_ranking(stock, delivery_history=None):
 
         "CombinedScore": total_score,
         "MaxScore": 100,
-        "ImplementedMaxScore": 90,
+        "ImplementedMaxScore": 100,
         "AvailableMarks": available_marks,
 
         "FundamentalStatus": fundamental.get(
@@ -115,7 +152,11 @@ def combined_ranking(stock, delivery_history=None):
             delivery.get("DeliveryStatus")
             == "complete"
             and delivery_score is not None
+            and delivery.get("DeliveryDate")
+            == stock.get("Date")
         ),
+
+        "RiskQualified": risk_qualified,
 
         "MarketCap": fundamental.get(
             "market_cap_cr"
@@ -171,6 +212,8 @@ def rank_stocks(stocks, delivery_history=None):
             if (
                 result["FundamentalQualified"]
                 and result["DeliveryQualified"]
+                and result["RiskQualified"]
+                and result["AvailableMarks"] == 100
                 and result["CombinedScore"] is not None
             ):
 
@@ -185,7 +228,7 @@ def rank_stocks(stocks, delivery_history=None):
             review.append({
 
                 **stock,
-                "FundamentalStatus": "error",
+                "RankingStatus": "error",
                 "Error": type(error).__name__
 
             })
@@ -194,6 +237,7 @@ def rank_stocks(stocks, delivery_history=None):
 
         key=lambda x: (
             x["CombinedScore"],
+            x["RiskScore"],
             x["DeliveryScore"],
             x["VolumeScore"]
         ),
