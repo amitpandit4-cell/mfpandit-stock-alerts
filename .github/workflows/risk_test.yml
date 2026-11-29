@@ -1,0 +1,48 @@
+
+name: MF PANDIT Risk Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-risk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Dependencies
+        run: |
+          pip install pandas numpy yfinance ta
+
+      - name: Test Risk Reward Engine
+        run: |
+          python - <<'PY'
+          import json
+          from risk_engine import analyze_risk
+
+          for symbol in ["HAL.NS", "LODHA.NS", "RELIANCE.NS"]:
+              print("Analyzing:", symbol)
+              result = analyze_risk(symbol)
+              print(json.dumps(result, indent=2))
+
+              assert result["RiskStatus"] == "complete"
+              assert 0 <= result["RiskScore"] <= 10
+              assert 0 < result["StopLoss"] < result["EntryPrice"]
+              assert result["EntryPrice"] < result["Target1"]
+              assert result["Target1"] < result["Target2"]
+              assert result["EstimatedLoss"] <= result["RiskBudget"]
+              assert result["InvestmentAmount"] <= result["Capital"]
+
+          print("RISK ENGINE TEST PASSED")
+          PY
