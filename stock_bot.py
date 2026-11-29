@@ -11,14 +11,12 @@ load_dotenv()
 BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
 
-STOCKS = [
-    "RELIANCE.NS", "TCS.NS", "INFY.NS",
-    "HDFCBANK.NS", "ICICIBANK.NS",
-    "SBIN.NS", "LT.NS", "COFORGE.NS",
-    "HEROMOTOCO.NS", "GLENMARK.NS",
-    "ENGINERSIN.NS", "CHENNPETRO.NS",
-    "EMCURE.NS", "SHRINGARMS.NS"
-]
+from stock_universe import get_stock_universe
+
+STOCKS = get_stock_universe("NIFTY500")
+
+print(f"MF PANDIT PRO: {len(STOCKS)} stocks loaded")
+
 
 def scan_stock(symbol):
     stock = yf.Ticker(symbol)
