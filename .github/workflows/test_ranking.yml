@@ -1,0 +1,76 @@
+
+name: MF PANDIT Ranking Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-ranking:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v5
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install Libraries
+        run: pip install pandas numpy yfinance requests
+
+      - name: Test Ranking Engine
+        run: |
+          python - <<'PY'
+          import json
+          from ranking_engine import rank_stocks
+
+          stocks = [
+              {
+                  "Stock": "HAL.NS",
+                  "Price": 4500,
+                  "RSI": 61,
+                  "Volume": 2.1,
+                  "Week": 4.5,
+                  "Month": 9.2
+              },
+              {
+                  "Stock": "LODHA.NS",
+                  "Price": 1200,
+                  "RSI": 58,
+                  "Volume": 1.8,
+                  "Week": 3.2,
+                  "Month": 7.5
+              },
+              {
+                  "Stock": "ACMESOLAR.NS",
+                  "Price": 300,
+                  "RSI": 64,
+                  "Volume": 2.5,
+                  "Week": 5.1,
+                  "Month": 11.2
+              }
+          ]
+
+          ranked, review = rank_stocks(stocks)
+
+          print("MF PANDIT PRO V4 RANKING TEST")
+          print("QUALIFIED STOCKS")
+          print(json.dumps(ranked, indent=2))
+
+          print("REVIEW STOCKS")
+          print(json.dumps(review, indent=2))
+
+          assert len(ranked) + len(review) == len(stocks)
+          assert not any(
+              s.get("FundamentalStatus") == "error"
+              for s in review
+          )
+
+          print("RANKING TEST COMPLETED")
+          PY
