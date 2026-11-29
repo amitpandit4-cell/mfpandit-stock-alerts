@@ -246,20 +246,172 @@ function updateClock(){
 updateClock();
 setInterval(updateClock,1000);
 
-fetch("report.json",{cache:"no-store"})
-.then(response=>{
- if(!response.ok) throw new Error("No report");
- return response.json();
-})
-.then(data=>{
- const report=document.getElementById("report");
- report.style.whiteSpace="pre-wrap";
- report.textContent=JSON.stringify(data,null,2);
-})
-.catch(()=>{
- document.getElementById("report").textContent=
- "Live stock report integration pending.";
-});
+
+async function loadReport() {
+  const report = document.getElementById("report");
+
+  const escapeHTML = value =>
+    String(value ?? "—").replace(/[&<>"']/g, ch => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    })[ch]);
+
+  try {
+    const response = await fetch(
+      "report.json", {cache: "no-store"}
+    );
+
+    if (!response.ok) {
+      throw new Error("Report unavailable");
+    }
+
+    const data = await response.json();
+    const stocks = data.stocks || [];
+    const errors = data.data_errors || [];
+
+    const scanTime = new Date(
+      data.last_scan
+    ).toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata"
+    });
+
+    const completed = data.status === "completed";
+
+    const statusColor = completed
+      ? "#22c55e" : "#f59e0b";
+
+    const cards = [
+      ["Total Stocks", data.total_stocks],
+      ["Successful Scans", data.successful_scans],
+      ["Qualified Stocks", data.qualified_stocks],
+      ["Selected Stocks", data.selected_stocks],
+      ["Data Errors", errors.length]
+    ];
+
+    report.style.whiteSpace = "normal";
+
+    report.innerHTML = `
+      <div style="color:${statusColor};
+                  font-weight:bold;margin-bottom:15px;">
+        Scan Status: ${escapeHTML(data.status)}
+      </div>
+
+      <div style="display:grid;
+        grid-template-columns:
+        repeat(auto-fit,minmax(130px,1fr));
+        gap:12px;margin-bottom:24px;">
+
+        ${cards.map(([label,value]) => `
+          <div style="background:#111;
+            border:1px solid #51452b;
+            padding:18px;border-radius:10px;">
+            <div style="color:#aaa;font-size:13px;">
+              ${escapeHTML(label)}
+            </div>
+            <div style="color:#d4af37;
+              font-size:30px;font-weight:bold;
+              margin-top:10px;">
+              ${escapeHTML(value)}
+            </div>
+          </div>
+        `).join("")}
+      </div>
+
+      <h2 style="color:#d4af37;">
+        TOP 5 SWING TRADING STOCKS
+      </h2>
+
+      <p style="color:#aaa;">
+        Strategy: ${escapeHTML(data.strategy)}
+      </p>
+
+      <div style="overflow-x:auto;">
+        <table style="width:100%;
+          border-collapse:collapse;
+          text-align:center;min-width:750px;">
+
+          <thead style="background:#d4af37;
+                        color:#000;">
+            <tr>
+              ${[
+                "Rank","Stock","Data Date",
+                "CMP (₹)","RSI","Volume",
+                "1 Week %","1 Month %"
+              ].map(h => `
+                <th style="padding:14px;">
+                  ${h}
+                </th>
+              `).join("")}
+            </tr>
+          </thead>
+
+          <tbody>
+            ${stocks.length ? stocks.map((s,i) => `
+              <tr style="background:
+                ${i % 2 ? "#191919" : "#111"};
+                border-bottom:1px solid #333;">
+
+                ${[
+                  s.Rank ?? i+1,
+                  s.Stock,
+                  s.Date,
+                  s.Price,
+                  s.RSI,
+                  s.Volume == null
+                    ? "—" : s.Volume + "x",
+                  s.Week == null
+                    ? "—" : s.Week + "%",
+                  s.Month == null
+                    ? "—" : s.Month + "%"
+                ].map(v => `
+                  <td style="padding:14px;">
+                    ${escapeHTML(v)}
+                  </td>
+                `).join("")}
+              </tr>
+            `).join("") : `
+              <tr>
+                <td colspan="8"
+                  style="padding:40px;
+                  color:#d4af37;">
+                  ${completed
+                    ? "No qualifying stocks found."
+                    : "No selections. Scan data incomplete."}
+                </td>
+              </tr>
+            `}
+          </tbody>
+        </table>
+      </div>
+
+      <p style="color:#d4af37;margin-top:20px;">
+        Last Scan: ${escapeHTML(scanTime)} IST
+      </p>
+
+      ${errors.length ? `
+        <p style="color:#f59e0b;">
+          Data Errors: ${escapeHTML(errors.join(", "))}
+        </p>
+      ` : ""}
+
+      <p style="color:#888;font-size:12px;">
+        Auto refresh: Every 60 seconds.
+        Research watchlist only.
+      </p>
+    `;
+
+  } catch (error) {
+    report.textContent =
+      "Stock report unavailable. Retrying in 60 seconds.";
+  }
+}
+
+loadReport();
+setInterval(loadReport, 60000);
+
 </script>
 
 </body>
