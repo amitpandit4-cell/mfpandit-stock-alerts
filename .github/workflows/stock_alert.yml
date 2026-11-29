@@ -1,3 +1,4 @@
+
 name: MF PANDIT Daily Stock Alert
 
 on:
@@ -6,12 +7,22 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
 
 jobs:
   stock-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
       - name: Checkout Repository
@@ -31,5 +42,33 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python stock_bot.py
-    
+        run: |
+          python -m py_compile stock_bot.py
+          python stock_bot.py
+
+      - name: Verify Dashboard Report
+        run: |
+          test -s docs/report.json
+          python -m json.tool docs/report.json
+
+      - name: Save Stock Report
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/report.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update MF PANDIT stock report"
+            git push origin main
+          fi
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Dashboard
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "./docs"
+
+      - name: Deploy Live Dashboard
+        id: deployment
+        uses: actions/deploy-pages@v4
