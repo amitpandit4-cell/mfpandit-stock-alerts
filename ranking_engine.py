@@ -1,9 +1,6 @@
 
-import math
-
 from fundamental_engine import analyze_fundamentals
 from delivery_engine import analyze_delivery
-from risk_engine import analyze_risk
 
 
 def combined_ranking(stock, delivery_history=None):
@@ -42,13 +39,13 @@ def combined_ranking(stock, delivery_history=None):
 
     fundamental_score = fundamental.get("score")
 
-    # Volume Strength: 10 marks
+    # Volume Strength: 15 marks
 
-    volume_score = min(
-        10, round(volume / 3 * 10, 2)
+    volume_score = max(
+        0, min(15, round(volume / 3 * 15, 2))
     )
 
-    # NSE Delivery Strength: 5 marks
+    # NSE Delivery Strength: 10 marks
 
     delivery = analyze_delivery(
         stock["Stock"],
@@ -60,39 +57,36 @@ def combined_ranking(stock, delivery_history=None):
         "DeliveryMaxScore": 5
     }
 
-    delivery_score = delivery.get("DeliveryScore")
+    raw_delivery_score = delivery.get("DeliveryScore")
+    raw_delivery_max = delivery.get("DeliveryMaxScore", 5)
 
-    # Risk Reward Strength: 10 marks
-
-    risk = {
-        "RiskStatus": "unavailable",
-        "RiskScore": None,
-        "RiskMaxScore": 10
-    }
+    delivery_score = None
 
     if (
-        fundamental.get("qualified", False)
-        and delivery.get("DeliveryStatus") == "complete"
-        and stock.get("Date")
+        raw_delivery_score is not None
+        and raw_delivery_max
+        and raw_delivery_max > 0
     ):
-
-        risk = analyze_risk(
-            stock["Stock"],
-            trade_date=stock["Date"],
-            capital=200000,
-            risk_per_trade=0.5
+        delivery_score = round(
+            max(
+                0,
+                min(
+                    10,
+                    raw_delivery_score / raw_delivery_max * 10
+                )
+            ),
+            2
         )
 
-    risk_score = risk.get("RiskScore")
+    # Risk Reward: DISABLED
+    # Compatibility fields for existing dashboard
 
-    risk_qualified = (
-        risk.get("RiskStatus") == "complete"
-        and risk.get("RiskDate") == stock.get("Date")
-        and risk_score is not None
-        and risk.get("RiskPercent", 100) <= 7
-        and risk.get("SuggestedQuantity", 0) > 0
-        and risk.get("TradeSetup") == "BREAKOUT WATCHLIST"
-    )
+    risk = {
+        "RiskStatus": "disabled",
+        "RiskScore": None,
+        "RiskMaxScore": 0,
+        "RiskQualified": True
+    }
 
     # Combined Score: 100 marks
 
@@ -108,20 +102,14 @@ def combined_ranking(stock, delivery_history=None):
                 delivery_score
                 if delivery_score is not None
                 else 0
-            )
-            + (
-                risk_score
-                if risk_score is not None
-                else 0
             ),
             2
         )
 
     available_marks = (
-        50
+        55
         + fundamental.get("available_marks", 0)
-        + (5 if delivery_score is not None else 0)
-        + (10 if risk_score is not None else 0)
+        + (10 if delivery_score is not None else 0)
     )
 
     result.update(delivery)
@@ -133,7 +121,11 @@ def combined_ranking(stock, delivery_history=None):
         "FundamentalScore": fundamental_score,
         "VolumeScore": volume_score,
         "DeliveryScore": delivery_score,
-        "RiskScore": risk_score,
+
+        "TechnicalMaxScore": 40,
+        "FundamentalMaxScore": 35,
+        "VolumeMaxScore": 15,
+        "DeliveryMaxScore": 10,
 
         "CombinedScore": total_score,
         "MaxScore": 100,
@@ -155,8 +147,6 @@ def combined_ranking(stock, delivery_history=None):
             and delivery.get("DeliveryDate")
             == stock.get("Date")
         ),
-
-        "RiskQualified": risk_qualified,
 
         "MarketCap": fundamental.get(
             "market_cap_cr"
@@ -212,7 +202,6 @@ def rank_stocks(stocks, delivery_history=None):
             if (
                 result["FundamentalQualified"]
                 and result["DeliveryQualified"]
-                and result["RiskQualified"]
                 and result["AvailableMarks"] == 100
                 and result["CombinedScore"] is not None
             ):
@@ -237,9 +226,9 @@ def rank_stocks(stocks, delivery_history=None):
 
         key=lambda x: (
             x["CombinedScore"],
-            x["RiskScore"],
             x["DeliveryScore"],
-            x["VolumeScore"]
+            x["VolumeScore"],
+            x["TechnicalScore"]
         ),
 
         reverse=True
