@@ -1,3 +1,163 @@
+import os
+import json
+import math
+import pandas as pd
+import yfinance as yf
+import requests
+
+from pathlib import Path
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from ta.momentum import RSIIndicator
+from ta.trend import MACD
+from dotenv import load_dotenv
+
+from stock_universe import get_stock_universe
+from ranking_engine import rank_stocks
+from delivery_engine import get_delivery_history
+load_dotenv()
+
+BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
+CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
+
+STOCKS = get_stock_universe("NIFTY500")
+
+print(f"MF PANDIT PRO V6: {len(STOCKS)} stocks loaded")
+
+
+def scan_stock(symbol):
+
+    stock = yf.Ticker(symbol)
+    df = stock.history(period="1y", auto_adjust=False)
+
+    if len(df) < 201:
+        raise ValueError("Insufficient price history")
+
+    close = df["Close"]
+    volume = df["Volume"]
+
+    price = float(close.iloc[-1])
+
+    dma50 = close.rolling(50).mean()
+    dma200 = close.rolling(200).mean()
+
+    rsi = float(RSIIndicator(close).rsi().iloc[-1])
+
+    macd = MACD(close)
+
+    avg_volume = volume.shift(1).rolling(20).mean().iloc[-1]
+
+    if not math.isfinite(avg_volume) or avg_volume <= 0:
+        raise ValueError("Invalid volume data")
+
+    volume_ratio = float(volume.iloc[-1] / avg_volume)
+
+    week_return = float(
+        (price / close.iloc[-6] - 1) * 100
+    )
+
+    month_return = float(
+        (price / close.iloc[-21] - 1) * 100
+    )
+
+    conditions = [
+        price > 50,
+        price > dma50.iloc[-1],
+        price > dma200.iloc[-1],
+        dma50.iloc[-1] > dma50.iloc[-2],
+        50 <= rsi <= 70,
+        macd.macd().iloc[-1] > macd.macd_signal().iloc[-1],
+        volume_ratio > 1.5,
+        volume.iloc[-1] > 100000,
+        week_return > 0,
+        month_return > 0
+    ]
+
+    if not all(conditions):
+        return None
+
+    return {
+        "Stock": symbol,
+        "Date": str(df.index[-1].date()),
+        "Price": round(price, 2),
+        "RSI": round(rsi, 2),
+        "Volume": round(volume_ratio, 2),
+        "Week": round(week_return, 2),
+        "Month": round(month_return, 2),
+        "DMA50": round(float(dma50.iloc[-1]), 2),
+        "DMA200": round(float(dma200.iloc[-1]), 2),
+        "TradedVolume": int(volume.iloc[-1])
+    }
+
+
+def send_telegram(message):
+
+    if not BOT_TOKEN or not CHAT_ID:
+        raise RuntimeError("Telegram not configured")
+
+    try:
+        response = requests.post(
+            f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
+            json={
+                "chat_id": CHAT_ID,
+                "text": message
+            },
+            timeout=30
+        )
+
+        print("Telegram status:", response.status_code)
+
+        if response.status_code != 200:
+            raise RuntimeError("Telegram delivery failed")
+
+        if not response.json().get("ok"):
+            raise RuntimeError("Telegram rejected message")
+
+    except requests.RequestException:
+        raise RuntimeError("Telegram connection failed") from None
+
+
+def main():
+
+    results = []
+    failed = []
+
+    print("MF PANDIT PRO V6 STOCK SCAN STARTED")
+
+    if not STOCKS:
+        raise RuntimeError("Stock universe is empty")
+
+    for symbol in STOCKS:
+
+        try:
+
+            print("Scanning:", symbol)
+
+            result = scan_stock(symbol)
+
+            if result:
+                results.append(result)
+
+        except Exception as error:
+
+            failed.append(symbol)
+
+            print(
+                "Data error:",
+                symbol,
+                type(error).__name__
+            )
+
+    print("Technical Qualified:", len(results))
+
+    
+    # NSE Delivery History
+
+    today = datetime.now(
+        ZoneInfo("Asia/Kolkata")
+    ).date()
+
+    delivery_history = get_delivery_history(today)
 
     print("NSE Reports Loaded:", len(delivery_history))
 
@@ -190,3 +350,4 @@
 
 
 if __name__ == "__main__":
+    main()
